@@ -1,0 +1,38 @@
+name: Build aarch64 musl binary
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+
+      # 关键步骤：安装 aarch64 musl 交叉工具链
+      - name: Install aarch64-linux-musl toolchain
+        run: |
+          wget -q https://musl.cc/aarch64-linux-musl-cross.tgz
+          tar -xzf aarch64-linux-musl-cross.tgz
+          echo "$PWD/aarch64-linux-musl-cross/bin" >> "$GITHUB_PATH"
+
+      - name: Verify toolchain
+        run: aarch64-linux-musl-gcc --version
+
+      - name: Build
+        env:
+          # 两种写法都给出，兼容不同版本 cc-rs 的变量查找规则
+          CC_aarch64-unknown-linux-musl: aarch64-linux-musl-gcc
+          CC_aarch64_unknown_linux_musl: aarch64-linux-musl-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: aarch64-linux-musl-gcc
+        run: |
+          cargo build --release --target aarch64-unknown-linux-musl \
+            --config 'target.aarch64-unknown-linux-musl.rustflags=["-C","target-feature=+crt-static"]'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quarkdrive-webdav-aarch64-musl
+          path: target/aarch64-unknown-linux-musl/release/quarkdrive-webdav
